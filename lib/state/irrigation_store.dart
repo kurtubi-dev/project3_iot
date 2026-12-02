@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/irrigation_models.dart';
+import '../services/api_service.dart';
 
 class IrrigationStore extends ChangeNotifier {
   static final IrrigationStore instance = IrrigationStore._internal();
@@ -16,6 +17,7 @@ class IrrigationStore extends ChangeNotifier {
   bool _isSessionChecked = false;
   bool _isAppOnline = true;
   bool _isRefreshing = false;
+  bool _isBackendConnected = false;
 
   late List<TelemetryNode> _nodes;
   late List<Gate> _gates;
@@ -29,6 +31,7 @@ class IrrigationStore extends ChangeNotifier {
   bool get isSessionChecked => _isSessionChecked;
   bool get isAppOnline => _isAppOnline;
   bool get isRefreshing => _isRefreshing;
+  bool get isBackendConnected => _isBackendConnected;
 
   List<TelemetryNode> get nodes => List.unmodifiable(_nodes);
   TelemetryNode get huluNode => _nodes.firstWhere((n) => n.slug == 'hulu');
@@ -327,16 +330,30 @@ class IrrigationStore extends ChangeNotifier {
 
   Future<void> checkSavedSession() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final savedId = prefs.getString(_sessionUserKey);
-      if (savedId != null && savedId.isNotEmpty) {
+      final savedUser = await ApiService.getSavedUser();
+      final token = await ApiService.getAccessToken();
+      if (savedUser != null && token != null) {
         _currentUser = AppUser(
-          id: savedId,
-          name: 'Budi Santoso',
-          role: 'PETUGAS_LAPANGAN',
+          id: (savedUser['id'] as String?) ?? (savedUser['email'] as String? ?? 'petugas'),
+          name: (savedUser['name'] as String?) ?? 'Petugas Lapang',
+          role: (savedUser['role'] as String?) ?? 'PETUGAS_LAPANGAN',
           status: 'ACTIVE',
           unitKerja: 'Dinas PUPR Kab. Subang — Bidang SDA',
         );
+        _isBackendConnected = true;
+        unawaited(refreshData());
+      } else {
+        final prefs = await SharedPreferences.getInstance();
+        final savedId = prefs.getString(_sessionUserKey);
+        if (savedId != null && savedId.isNotEmpty) {
+          _currentUser = AppUser(
+            id: savedId,
+            name: 'Budi Santoso',
+            role: 'PETUGAS_LAPANGAN',
+            status: 'ACTIVE',
+            unitKerja: 'Dinas PUPR Kab. Subang — Bidang SDA',
+          );
+        }
       }
     } catch (_) {
       // ignore storage errors in test environment
@@ -356,46 +373,71 @@ class IrrigationStore extends ChangeNotifier {
       };
     }
 
-    // Validasi prototipe lokal (siap disambungkan ke POST /api/v1/auth/login)
-    await Future.delayed(const Duration(milliseconds: 500));
-
-    final isValidPass = cleanPass == 'petugas123' ||
-        cleanPass == 'petugas123*#' ||
-        cleanPass == 'admin123*#';
-
-    if (!isValidPass) {
+    try {
+      final data = await ApiService.login(cleanId, cleanPass);
+      final user = data['user'] as Map<String, dynamic>;
+      _currentUser = AppUser(
+        id: (user['id'] as String?) ?? cleanId,
+        name: (user['name'] as String?) ?? cleanId,
+        role: (user['role'] as String?) ?? 'PETUGAS_LAPANGAN',
+        status: 'ACTIVE',
+        unitKerja: 'Dinas PUPR Kab. Subang — Bidang SDA',
+      );
+      _isBackendConnected = true;
+      notifyListeners();
+      unawaited(refreshData());
+      return {
+        'success': true,
+        'message': 'Login berhasil (Terhubung ke Main Backend).',
+      };
+    } on ApiException catch (e) {
       return {
         'success': false,
-        'message': 'ID Petugas atau kata sandi tidak sesuai.',
+        'message': e.message,
+      };
+    } catch (_) {
+      // Fallback mulus ke mode prototipe offline jika server backend belum dijalankan
+      _isBackendConnected = false;
+      final isValidPass = cleanPass == 'petugas123' ||
+          cleanPass == 'petugas123*#' ||
+          cleanPass == 'admin123*#';
+
+      if (!isValidPass) {
+        return {
+          'success': false,
+          'message': 'ID Petugas atau kata sandi tidak sesuai.',
+        };
+      }
+
+      final displayName = cleanId.contains('@')
+          ? cleanId.split('@').first.replaceAll('.', ' ').toUpperCase()
+          : 'Petugas $cleanId';
+
+      _currentUser = AppUser(
+        id: cleanId,
+        name: cleanId == 'petugas.sda@subang.go.id' ? 'Budi Santoso' : displayName,
+        role: 'PETUGAS_LAPANGAN',
+        status: 'ACTIVE',
+        unitKerja: 'Dinas PUPR Kab. Subang — Bidang SDA',
+      );
+
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_sessionUserKey, cleanId);
+      } catch (_) {}
+
+      notifyListeners();
+      return {
+        'success': true,
+        'message': 'Login berhasil (Mode Prototipe Lokal).',
       };
     }
-
-    final displayName = cleanId.contains('@')
-        ? cleanId.split('@').first.replaceAll('.', ' ').toUpperCase()
-        : 'Petugas $cleanId';
-
-    _currentUser = AppUser(
-      id: cleanId,
-      name: cleanId == 'petugas.sda@subang.go.id' ? 'Budi Santoso' : displayName,
-      role: 'PETUGAS_LAPANGAN',
-      status: 'ACTIVE',
-      unitKerja: 'Dinas PUPR Kab. Subang — Bidang SDA',
-    );
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_sessionUserKey, cleanId);
-    } catch (_) {}
-
-    notifyListeners();
-    return {
-      'success': true,
-      'message': 'Login berhasil.',
-    };
   }
 
   Future<void> logout() async {
     _currentUser = null;
+    _isBackendConnected = false;
+    await ApiService.logout();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_sessionUserKey);
@@ -412,7 +454,70 @@ class IrrigationStore extends ChangeNotifier {
     if (!_isAppOnline) return;
     _isRefreshing = true;
     notifyListeners();
-    await Future.delayed(const Duration(milliseconds: 600));
+
+    if (_isBackendConnected) {
+      try {
+        final gatesJson = await ApiService.getGates();
+        if (gatesJson.isNotEmpty) {
+          _gates = gatesJson.map((raw) {
+            final g = raw as Map<String, dynamic>;
+            final device = g['device'] as Map<String, dynamic>?;
+            final conn = (device?['connectionStatus'] as String?) == 'ONLINE'
+                ? ConnectivityStatus.online
+                : ConnectivityStatus.offline;
+            return Gate(
+              id: g['id'] as String,
+              name: g['name'] as String,
+              location: g['location'] as String,
+              connectivity: conn,
+              actualOpening: (double.tryParse('${g['actualOpening']}') ?? 0).round(),
+              operationalStatus: (g['operationalStatus'] as String?) ?? 'NORMAL',
+              updatedAt: DateTime.tryParse('${g['updatedAt']}') ?? DateTime.now(),
+              freshness: DataFreshness.terkini,
+            );
+          }).toList();
+        }
+      } catch (e) {
+        debugPrint('Sync gates dari backend dilewati: $e');
+      }
+
+      try {
+        final warningsJson = await ApiService.getWarnings();
+        if (warningsJson.isNotEmpty) {
+          _notifications = warningsJson.map((raw) {
+            final w = raw as Map<String, dynamic>;
+            final risk = (w['riskLevel'] as String?) ?? 'NORMAL';
+            final level = risk == 'CRITICAL'
+                ? AlertLevel.kritis
+                : (risk == 'HIGH' || risk == 'MEDIUM'
+                    ? AlertLevel.waspada
+                    : AlertLevel.normal);
+            return AppNotification(
+              id: w['id'] as String,
+              type: NotificationType.sensorAlert,
+              alertLevel: level,
+              title: (w['title'] as String?) ?? 'Peringatan EWS',
+              message: (w['description'] as String?) ?? '',
+              objectId: w['sensorId'] as String?,
+              objectName: (w['sensor']?['name'] as String?) ?? 'Sensor',
+              createdAt:
+                  DateTime.tryParse('${w['lastUpdatedAt']}') ?? DateTime.now(),
+              requiresAck: level == AlertLevel.kritis,
+              isAcknowledged: w['status'] == 'ACKNOWLEDGED' || w['status'] == 'RESOLVED',
+              isRead: w['status'] != 'ACTIVE',
+            );
+          }).toList();
+        }
+      } catch (e) {
+        debugPrint('Sync warnings dari backend dilewati: $e');
+      }
+
+      _isRefreshing = false;
+      notifyListeners();
+      return;
+    }
+
+    await Future.delayed(const Duration(milliseconds: 400));
     final now = DateTime.now();
     _nodes = _nodes.map((n) {
       return TelemetryNode(
@@ -492,6 +597,10 @@ class IrrigationStore extends ChangeNotifier {
         timestamp: now,
       ),
     );
+
+    if (_isBackendConnected) {
+      unawaited(ApiService.rejectRecommendation(recId, reason: note).catchError((_) {}));
+    }
 
     notifyListeners();
   }
@@ -714,6 +823,9 @@ class IrrigationStore extends ChangeNotifier {
         timestamp: now,
       ),
     );
+    if (_isBackendConnected) {
+      unawaited(ApiService.acknowledgeWarning(id).catchError((_) {}));
+    }
     notifyListeners();
   }
 }
