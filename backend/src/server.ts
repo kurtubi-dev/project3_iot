@@ -2,9 +2,14 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './core/logger/logger.js';
 import { prisma } from './core/database/prisma.client.js';
+import { mqttService } from './integrations/mqtt/mqtt.client.js';
+import { registerDomainHooks, startScheduler, stopScheduler } from './jobs/scheduler.js';
 
 const startServer = async () => {
   const app = createApp();
+  registerDomainHooks();
+  mqttService.connect();
+  startScheduler();
 
   const server = app.listen(env.PORT, () => {
     logger.info(
@@ -20,8 +25,10 @@ const startServer = async () => {
 
     server.close(async () => {
       logger.info('🛑 HTTP server closed.');
+      stopScheduler();
 
       try {
+        await mqttService.disconnect();
         await prisma.$disconnect();
         logger.info('🗄️ Database connection closed.');
       } catch (err) {

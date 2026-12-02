@@ -47,6 +47,42 @@ async function main() {
     console.log(`ℹ️ Admin user already exists: ${adminEmail}`);
   }
 
+  // 1b. Seed Initial Petugas Lapangan User (untuk Mobile App)
+  const petugasEmail = 'petugas.sda@subang.go.id';
+  const existingPetugas = await prisma.user.findUnique({
+    where: { email: petugasEmail },
+  });
+
+  if (!existingPetugas) {
+    const petugasUser = await prisma.user.create({
+      data: {
+        name: 'Budi Santoso',
+        email: petugasEmail,
+        phone: '+6281234567891',
+        role: UserRole.PETUGAS_LAPANGAN,
+        status: UserStatus.ACTIVE,
+      },
+    });
+
+    const petugasPasswordHash = await argon2.hash('petugas123', {
+      type: argon2.argon2id,
+      memoryCost: 65536,
+      timeCost: 3,
+      parallelism: 4,
+    });
+
+    await prisma.authAccount.create({
+      data: {
+        userId: petugasUser.id,
+        provider: 'LOCAL',
+        providerUserId: petugasEmail,
+        passwordHash: petugasPasswordHash,
+      },
+    });
+
+    console.log(`✅ Petugas Lapangan seeded: ${petugasEmail} (Password: petugas123)`);
+  }
+
   // 2. Seed Default Runtime Configurations
   const defaultConfigs = [
     {

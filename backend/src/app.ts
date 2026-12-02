@@ -11,6 +11,16 @@ import { userRouter } from './modules/users/user.routes.js';
 import { deviceRouter } from './modules/devices/device.routes.js';
 import { sensorRouter } from './modules/sensors/sensor.routes.js';
 import { gateRouter } from './modules/gates/gate.routes.js';
+import { telemetryRouter } from './modules/telemetry/telemetry.routes.js';
+import {
+  gateCommandRouter,
+  gateOperationLogRouter,
+} from './modules/gate-commands/gate-command.routes.js';
+import { warningRouter } from './modules/warnings/warning.routes.js';
+import { warningRuleRouter } from './modules/warning-rules/warning-rule.routes.js';
+import { recommendationRouter } from './modules/recommendations/recommendation.routes.js';
+import { auditLogRouter } from './modules/audit-logs/audit-log.routes.js';
+import { runtimeConfigRouter } from './modules/runtime-configs/runtime-config.routes.js';
 
 export const createApp = (): Express => {
   const app = express();
@@ -78,6 +88,14 @@ export const createApp = (): Express => {
   apiRouter.use('/devices', deviceRouter);
   apiRouter.use('/sensors', sensorRouter);
   apiRouter.use('/gates', gateRouter);
+  apiRouter.use('/telemetry', telemetryRouter);
+  apiRouter.use('/gate-commands', gateCommandRouter);
+  apiRouter.use('/gate-operation-logs', gateOperationLogRouter);
+  apiRouter.use('/warnings', warningRouter);
+  apiRouter.use('/warning-rules', warningRuleRouter);
+  apiRouter.use('/recommendations', recommendationRouter);
+  apiRouter.use('/audit-logs', auditLogRouter);
+  apiRouter.use('/runtime-configs', runtimeConfigRouter);
 
   // Mount API Router to /api/v1
   app.use(env.API_PREFIX, apiRouter);
