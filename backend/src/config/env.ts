@@ -17,6 +17,10 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16, 'JWT_REFRESH_SECRET must be at least 16 characters'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
 
+  MQTT_ENABLED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   MQTT_BROKER_URL: z.string().default('mqtt://localhost:1883'),
   MQTT_CLIENT_ID: z.string().default('iot-irrigation-backend-service'),
   MQTT_USERNAME: z.string().optional().default(''),

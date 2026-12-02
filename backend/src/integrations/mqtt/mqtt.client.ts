@@ -17,6 +17,10 @@ class MqttIntegrationService {
 
   connect(): void {
     if (env.NODE_ENV === 'test') return;
+    if (!env.MQTT_ENABLED) {
+      logger.info('MQTT integration dinonaktifkan (MQTT_ENABLED=false)');
+      return;
+    }
     if (this.client) return;
 
     this.client = mqtt.connect(env.MQTT_BROKER_URL, {
