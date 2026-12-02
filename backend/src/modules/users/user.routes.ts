@@ -21,8 +21,10 @@ userRouter.use(authenticate, requireRoles(UserRole.ADMIN));
 
 userRouter.get('/', validateQuery(listUsersQuerySchema), userController.listUsers);
 userRouter.post('/invitations', validateBody(inviteUserSchema), userController.inviteUser);
+userRouter.post('/invitations/:id/resend', userController.resendInvitation);
 userRouter.get('/:id', userController.getUserById);
 userRouter.patch('/:id', validateBody(updateUserSchema), userController.updateUser);
 userRouter.put('/:id', validateBody(updateUserSchema), userController.updateUser);
 userRouter.patch('/:id/status', validateBody(updateUserStatusSchema), userController.updateUserStatus);
+userRouter.post('/:id/revoke-sessions', userController.revokeAllUserSessions);
 

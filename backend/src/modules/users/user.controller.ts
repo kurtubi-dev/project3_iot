@@ -75,6 +75,40 @@ export class UserController {
       next(error);
     }
   };
+
+  resendInvitation = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) throw new UnauthorizedError('Autentikasi diperlukan');
+      const result = await this.service.resendInvitation(
+        req.params.id as string,
+        req.user.id
+      );
+      ApiResponse.success(res, result, 'Undangan pengguna berhasil dikirim ulang');
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  revokeAllUserSessions = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) throw new UnauthorizedError('Autentikasi diperlukan');
+      const result = await this.service.revokeAllUserSessions(
+        req.params.id as string,
+        req.user.id
+      );
+      ApiResponse.success(res, result, 'Seluruh sesi pengguna berhasil dicabut');
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export const userController = new UserController();

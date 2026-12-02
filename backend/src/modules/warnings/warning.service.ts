@@ -2,12 +2,15 @@ import {
   Prisma,
   RiskLevel,
   SensorType,
+  TelemetryValidityStatus,
   ThresholdOperator,
   WarningStatus,
   WarningType,
 } from '@prisma/client';
 import { prisma } from '../../core/database/prisma.client.js';
 import { ConflictError, NotFoundError } from '../../core/errors/app-error.js';
+import { logger } from '../../core/logger/logger.js';
+import { aiServiceClient } from '../../integrations/ai/ai.client.js';
 import { auditLogService } from '../audit-logs/audit-log.service.js';
 import { ListWarningsQuery } from './warning.schema.js';
 
@@ -241,6 +244,95 @@ export class WarningService {
     });
 
     return updated;
+  }
+
+  async runEwsPredictionCycle(): Promise<void> {
+    const recentReadings = await prisma.telemetryReading.findMany({
+      where: { validityStatus: TelemetryValidityStatus.NORMAL },
+      take: 30,
+      orderBy: { measuredAt: 'desc' },
+    });
+    if (recentReadings.length === 0) return;
+
+    const predictions = await aiServiceClient.predictEws({
+      telemetry: recentReadings,
+    });
+    if (!predictions || !Array.isArray(predictions)) {
+      logger.debug('AI Service tidak mengembalikan prediksi EWS pada siklus ini');
+      return;
+    }
+
+    const now = new Date();
+    for (const item of predictions) {
+      const sensor = await prisma.sensor.findUnique({ where: { id: item.sensor_id } });
+      if (!sensor) continue;
+
+      const savedPrediction = await prisma.prediction.create({
+        data: {
+          sensorId: sensor.id,
+          predictionType: item.prediction_type,
+          predictedValue: item.predicted_value,
+          unit: item.unit,
+          predictedAt: now,
+          forecastFor: new Date(item.forecast_for),
+          riskLevel: item.risk_level,
+          modelVersion: item.model_version,
+        },
+      });
+
+      const ongoing = await prisma.warning.findFirst({
+        where: {
+          warningType: WarningType.PREDICTION,
+          sensorId: sensor.id,
+          status: { in: [WarningStatus.ACTIVE, WarningStatus.ACKNOWLEDGED] },
+        },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (item.risk_level === RiskLevel.NORMAL) {
+        if (ongoing) {
+          await prisma.warning.update({
+            where: { id: ongoing.id },
+            data: {
+              status: WarningStatus.RESOLVED,
+              resolvedAt: now,
+              lastUpdatedAt: now,
+            },
+          });
+        }
+        continue;
+      }
+
+      const title = `Prediksi AI ${sensor.name} (${item.risk_level})`;
+      const description = `Prediksi nilai ${item.predicted_value} ${item.unit} untuk ${item.forecast_for} (Model ${item.model_version}).`;
+
+      if (ongoing) {
+        await prisma.warning.update({
+          where: { id: ongoing.id },
+          data: {
+            predictionId: savedPrediction.id,
+            riskLevel: item.risk_level,
+            title,
+            description,
+            lastUpdatedAt: now,
+          },
+        });
+      } else {
+        await prisma.warning.create({
+          data: {
+            warningType: WarningType.PREDICTION,
+            sensorId: sensor.id,
+            predictionId: savedPrediction.id,
+            riskLevel: item.risk_level,
+            title,
+            description,
+            status: WarningStatus.ACTIVE,
+            firstOccurredAt: now,
+            lastUpdatedAt: now,
+          },
+        });
+      }
+    }
   }
 }
 

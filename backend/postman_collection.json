@@ -609,6 +609,196 @@
 					"response": []
 				}
 			]
+		},
+		{
+			"name": "07. Telemetry",
+			"item": [
+				{
+					"name": "Get Latest Telemetry",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/telemetry/latest",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "telemetry", "latest"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Telemetry History",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/telemetry/history?page=1&limit=20",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "telemetry", "history"],
+							"query": [
+								{ "key": "page", "value": "1" },
+								{ "key": "limit", "value": "20" }
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "08. Gate Commands & Operation Logs",
+			"item": [
+				{
+					"name": "Create Gate Command",
+					"request": {
+						"method": "POST",
+						"header": [
+							{ "key": "Content-Type", "value": "application/json" },
+							{ "key": "Authorization", "value": "Bearer {{token}}" }
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"gateId\": \"{{gateId}}\",\n  \"commandType\": \"SET_PERCENTAGE\",\n  \"targetOpening\": 60,\n  \"source\": \"MANUAL\"\n}"
+						},
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/gate-commands",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "gate-commands"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Gate Commands",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/gate-commands?page=1&limit=20",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "gate-commands"],
+							"query": [
+								{ "key": "page", "value": "1" },
+								{ "key": "limit", "value": "20" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Gate Operation Logs",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/gate-operation-logs?page=1&limit=20",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "gate-operation-logs"],
+							"query": [
+								{ "key": "page", "value": "1" },
+								{ "key": "limit", "value": "20" }
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "09. Warnings & Warning Rules",
+			"item": [
+				{
+					"name": "Get Warnings",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/warnings?page=1&limit=20",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "warnings"],
+							"query": [
+								{ "key": "page", "value": "1" },
+								{ "key": "limit", "value": "20" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Warning Rules (Admin)",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/warning-rules?page=1&limit=20",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "warning-rules"],
+							"query": [
+								{ "key": "page", "value": "1" },
+								{ "key": "limit", "value": "20" }
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "10. Recommendations AI",
+			"item": [
+				{
+					"name": "Get Recommendations",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/recommendations?page=1&limit=20",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "recommendations"],
+							"query": [
+								{ "key": "page", "value": "1" },
+								{ "key": "limit", "value": "20" }
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "11. Audit Logs & Runtime Config",
+			"item": [
+				{
+					"name": "Get Audit Logs (Admin)",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/audit-logs?page=1&limit=20",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "audit-logs"],
+							"query": [
+								{ "key": "page", "value": "1" },
+								{ "key": "limit", "value": "20" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Runtime Configs (Admin)",
+					"request": {
+						"method": "GET",
+						"header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+						"url": {
+							"raw": "{{baseUrl}}/api/v1/runtime-configs",
+							"host": ["{{baseUrl}}"],
+							"path": ["api", "v1", "runtime-configs"]
+						}
+					},
+					"response": []
+				}
+			]
 		}
 	],
 	"variable": [

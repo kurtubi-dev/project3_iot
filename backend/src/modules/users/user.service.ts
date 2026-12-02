@@ -130,6 +130,55 @@ export class UserService {
       inviteToken: rawToken, // Provided so it can be sent via email or copied
     };
   }
+
+  async resendInvitation(invitationId: string, adminId: string) {
+    const { prisma } = await import('../../core/database/prisma.client.js');
+    const existing = await prisma.invitation.findUnique({ where: { id: invitationId } });
+    if (!existing) {
+      throw new NotFoundError('Undangan tidak ditemukan');
+    }
+    if (existing.acceptedAt) {
+      throw new ConflictError('Undangan ini sudah diterima');
+    }
+
+    const rawToken = TokenUtil.generateRefreshToken();
+    const tokenHash = TokenUtil.hashToken(rawToken);
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7);
+
+    const updated = await prisma.invitation.update({
+      where: { id: invitationId },
+      data: { tokenHash, expiresAt },
+    });
+
+    logger.info({ invitationId, adminId }, 'User invitation resent');
+    return {
+      invitation: {
+        id: updated.id,
+        email: updated.email,
+        name: updated.name,
+        role: updated.role,
+        expiresAt: updated.expiresAt,
+      },
+      inviteToken: rawToken,
+    };
+  }
+
+  async revokeAllUserSessions(targetUserId: string, adminId: string) {
+    const { prisma } = await import('../../core/database/prisma.client.js');
+    const user = await prisma.user.findUnique({ where: { id: targetUserId } });
+    if (!user) {
+      throw new NotFoundError('Pengguna tidak ditemukan');
+    }
+
+    const result = await prisma.session.updateMany({
+      where: { userId: targetUserId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+
+    logger.info({ targetUserId, adminId, count: result.count }, 'All user sessions revoked');
+    return { revokedCount: result.count };
+  }
 }
 
 export const userService = new UserService();

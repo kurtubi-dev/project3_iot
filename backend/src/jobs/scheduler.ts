@@ -44,10 +44,11 @@ export function startScheduler(): void {
     })
   );
 
-  // Run AI recommendation cycle every 5 minutes
+  // Run AI EWS prediction & recommendation cycle every 5 minutes
   tasks.push(
     cron.schedule('*/5 * * * *', () => {
-      void runWithLock('ai-recommendations', async () => {
+      void runWithLock('ai-ews-and-recommendations', async () => {
+        await warningService.runEwsPredictionCycle();
         await recommendationService.runRecommendationCycle();
       });
     })

@@ -58,6 +58,50 @@ export class AuthController {
       next(error);
     }
   };
+
+  acceptInvitation = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const result = await this.service.acceptInvitation(req.body, {
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      ApiResponse.created(res, result, 'Undangan berhasil diterima dan akun aktif');
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  googleLogin = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.service.googleLogin(req.body, {
+        ipAddress: req.ip,
+        userAgent: req.get('user-agent'),
+      });
+      ApiResponse.success(res, result, 'Login Google berhasil');
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  linkGoogleAccount = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user?.id) {
+        throw new UnauthorizedError('Autentikasi diperlukan');
+      }
+      const result = await this.service.linkGoogleAccount(req.user.id, req.body);
+      ApiResponse.success(res, result, 'Akun Google berhasil ditautkan');
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export const authController = new AuthController();
