@@ -30,6 +30,8 @@ const envSchema = z.object({
   AI_SERVICE_API_KEY: z.string().optional().default(''),
   AI_SERVICE_TIMEOUT_MS: z.coerce.number().default(10000),
 
+  GOOGLE_CLIENT_ID: z.string().optional().default(''),
+
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 

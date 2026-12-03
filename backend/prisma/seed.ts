@@ -4,7 +4,7 @@ import argon2 from 'argon2';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Starting database seeding...');
+  console.log('Starting database seeding...');
 
   // 1. Seed Initial Admin User
   const adminEmail = 'admin@irrigation.local';
@@ -81,6 +81,41 @@ async function main() {
     });
 
     console.log(`✅ Petugas Lapangan seeded: ${petugasEmail} (Password: petugas123)`);
+  }
+
+  // 1c. Seed Google SSO Admin Account
+  const ssoEmail = 'ariahmadkurtubi@gmail.com';
+  const existingSso = await prisma.user.findUnique({
+    where: { email: ssoEmail },
+  });
+
+  if (!existingSso) {
+    const ssoUser = await prisma.user.create({
+      data: {
+        name: 'Ari Ahmad Kurtubi',
+        email: ssoEmail,
+        role: UserRole.ADMIN,
+        status: UserStatus.ACTIVE,
+      },
+    });
+
+    const ssoPasswordHash = await argon2.hash('AdminPassword123!', {
+      type: argon2.argon2id,
+      memoryCost: 65536,
+      timeCost: 3,
+      parallelism: 4,
+    });
+
+    await prisma.authAccount.create({
+      data: {
+        userId: ssoUser.id,
+        provider: 'LOCAL',
+        providerUserId: ssoEmail,
+        passwordHash: ssoPasswordHash,
+      },
+    });
+
+    console.log(`✅ Google SSO Admin seeded: ${ssoEmail}`);
   }
 
   // 2. Seed Default Runtime Configurations

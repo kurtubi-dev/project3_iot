@@ -16,6 +16,7 @@ import {
 } from '../../core/errors/app-error.js';
 import { logger } from '../../core/logger/logger.js';
 import { prisma } from '../../core/database/prisma.client.js';
+import { env } from '../../config/env.js';
 import { auditLogService } from '../audit-logs/audit-log.service.js';
 
 export class AuthService {
@@ -286,14 +287,18 @@ export class AuthService {
         sub?: string;
         email?: string;
         email_verified?: string;
+        aud?: string;
       }>('https://oauth2.googleapis.com/tokeninfo', {
         params: { id_token: idToken },
         timeout: 5000,
       });
 
-      const { sub, email, email_verified } = res.data;
+      const { sub, email, email_verified, aud } = res.data;
       if (!sub || !email || email_verified !== 'true') {
         throw new UnauthorizedError('Token Google tidak valid atau email belum terverifikasi');
+      }
+      if (env.GOOGLE_CLIENT_ID && aud !== env.GOOGLE_CLIENT_ID) {
+        throw new UnauthorizedError('Google Client ID (aud) tidak sesuai');
       }
       return { sub, email: email.toLowerCase() };
     } catch (err) {
