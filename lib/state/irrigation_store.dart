@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/irrigation_models.dart';
 import '../services/api_service.dart';
@@ -430,6 +431,63 @@ class IrrigationStore extends ChangeNotifier {
       return {
         'success': true,
         'message': 'Login berhasil (Mode Prototipe Lokal).',
+      };
+    }
+  }
+
+  Future<Map<String, dynamic>> loginWithGoogle() async {
+    const webClientId = String.fromEnvironment(
+      'GOOGLE_WEB_CLIENT_ID',
+      defaultValue:
+          '187216074436-egbehv1kv4a9k02vtj6n63id3uirt2ur.apps.googleusercontent.com',
+    );
+    try {
+      final googleSignIn = GoogleSignIn(
+        scopes: const ['email', 'profile'],
+        serverClientId: webClientId.isEmpty ? null : webClientId,
+      );
+      final account = await googleSignIn.signIn();
+      if (account == null) {
+        return {
+          'success': false,
+          'message': 'Login Google dibatalkan.',
+        };
+      }
+      final auth = await account.authentication;
+      final idToken = auth.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        return {
+          'success': false,
+          'message':
+              'Google ID Token tidak tersedia. Pastikan GOOGLE_WEB_CLIENT_ID sudah dikonfigurasi.',
+        };
+      }
+
+      final data = await ApiService.loginWithGoogle(idToken);
+      final user = data['user'] as Map<String, dynamic>;
+      _currentUser = AppUser(
+        id: (user['id'] as String?) ?? account.email,
+        name: (user['name'] as String?) ?? (account.displayName ?? account.email),
+        role: (user['role'] as String?) ?? 'PETUGAS_LAPANGAN',
+        status: 'ACTIVE',
+        unitKerja: 'Dinas PUPR Kab. Subang — Bidang SDA',
+      );
+      _isBackendConnected = true;
+      notifyListeners();
+      unawaited(refreshData());
+      return {
+        'success': true,
+        'message': 'Login Google berhasil.',
+      };
+    } on ApiException catch (e) {
+      return {
+        'success': false,
+        'message': e.message,
+      };
+    } catch (e) {
+      return {
+        'success': false,
+        'message': 'Gagal login dengan Google: $e',
       };
     }
   }

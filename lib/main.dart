@@ -151,7 +151,7 @@ class _SiagaIrigasiAppState extends State<SiagaIrigasiApp> {
       listenable: store,
       builder: (context, _) {
         return MaterialApp(
-          title: 'Siaga Irigasi — PUPR Subang',
+          title: 'Irigate — PUPR Subang',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           initialRoute: store.isLoggedIn ? '/' : '/login',

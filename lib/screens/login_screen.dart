@@ -45,6 +45,24 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _submitGoogle() async {
+    setState(() {
+      _errorMessage = null;
+      _isLoading = true;
+    });
+    final res = await IrrigationStore.instance.loginWithGoogle();
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (res['success'] == true) {
+      Navigator.of(context).pushReplacementNamed('/');
+    } else {
+      setState(() {
+        _errorMessage = res['message'] as String? ?? 'Login Google gagal.';
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -78,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 12),
                         const Text(
-                          'SIAGA IRIGASI',
+                          'IRIGATE',
                           style: TextStyle(
                             color: AppColors.puprGold,
                             fontSize: 13,
@@ -214,6 +232,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     )
                                   : const Text('Masuk'),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton.icon(
+                              onPressed: _isLoading ? null : _submitGoogle,
+                              icon: const Icon(Icons.g_mobiledata_rounded, size: 24),
+                              label: const Text('Masuk dengan Google (SSO)'),
                             ),
                             const SizedBox(height: 14),
                             // Audit notice
