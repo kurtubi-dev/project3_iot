@@ -133,6 +133,17 @@ export async function login(email: string, password: string): Promise<AuthUser> 
   return res.data.user;
 }
 
+export async function loginWithGoogle(idToken: string): Promise<AuthUser> {
+  const res = await apiPost<{
+    user: AuthUser;
+    accessToken: string;
+    refreshToken: string;
+  }>('/auth/google', { idToken });
+
+  saveSession(res.data.accessToken, res.data.refreshToken, res.data.user);
+  return res.data.user;
+}
+
 export async function logout(): Promise<void> {
   try {
     await apiPost('/auth/logout');

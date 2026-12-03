@@ -84,7 +84,7 @@ export function AppShell({
           <p className="text-xs font-bold tracking-widest text-amber-400 uppercase">
             PUPR Kab. Subang
           </p>
-          <h1 className="text-lg font-bold mt-1">Siaga Irigasi Web</h1>
+          <h1 className="text-lg font-bold mt-1">Irigate Web</h1>
           <p className="text-xs text-slate-300 mt-0.5">Portal Admin & Pengelola</p>
         </div>
 
