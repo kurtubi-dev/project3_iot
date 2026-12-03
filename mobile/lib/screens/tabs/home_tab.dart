@@ -56,7 +56,7 @@ class HomeTab extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               const Text(
-                                'Ringkasan Siaga Irigasi',
+                                'Ringkasan Irigate',
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 18,

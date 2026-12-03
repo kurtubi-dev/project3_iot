@@ -106,6 +106,36 @@ class ApiService {
     return data;
   }
 
+  static Future<Map<String, dynamic>> loginWithGoogle(String idToken) async {
+    final response = await http
+        .post(
+          Uri.parse('$baseUrl/auth/google'),
+          headers: const {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: jsonEncode({'idToken': idToken}),
+        )
+        .timeout(const Duration(seconds: 6));
+
+    final body = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode >= 400 || body['success'] == false) {
+      throw ApiException(
+        statusCode: response.statusCode,
+        message: (body['message'] as String?) ?? 'Login Google gagal.',
+        code: (body['error'] as Map<String, dynamic>?)?['code'] as String?,
+      );
+    }
+
+    final data = body['data'] as Map<String, dynamic>;
+    await saveSession(
+      accessToken: data['accessToken'] as String,
+      refreshToken: data['refreshToken'] as String,
+      user: data['user'] as Map<String, dynamic>?,
+    );
+    return data;
+  }
+
   static Future<bool> refreshTokens() async {
     final refreshToken = await getRefreshToken();
     if (refreshToken == null || refreshToken.isEmpty) return false;

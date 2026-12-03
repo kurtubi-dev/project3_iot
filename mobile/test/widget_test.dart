@@ -6,7 +6,7 @@ void main() {
     await tester.pumpWidget(const SiagaIrigasiApp());
     await tester.pump();
 
-    expect(find.text('SIAGA IRIGASI'), findsOneWidget);
+    expect(find.text('IRIGATE'), findsOneWidget);
     expect(find.text('Portal Petugas Lapang'), findsOneWidget);
   });
 }

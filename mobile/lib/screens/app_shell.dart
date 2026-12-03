@@ -34,7 +34,7 @@ class _AppShellState extends State<AppShell> {
   String get _title {
     switch (_currentIndex) {
       case 0:
-        return 'Siaga Irigasi';
+        return 'Irigate';
       case 1:
         return 'Monitoring Stasiun';
       case 2:
@@ -44,7 +44,7 @@ class _AppShellState extends State<AppShell> {
       case 4:
         return 'Riwayat Aktivitas';
       default:
-        return 'Siaga Irigasi';
+        return 'Irigate';
     }
   }
 
