@@ -13,6 +13,7 @@ import {
   Settings,
   ShieldAlert,
   Sparkles,
+  UserCircle,
   Users,
 } from 'lucide-react';
 import { AuthUser, getAccessToken, getSavedUser, logout } from '@/lib/api';
@@ -30,6 +31,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/gates', label: 'Pintu & Operasi', icon: Droplets },
   { href: '/warnings', label: 'Peringatan EWS', icon: AlertTriangle },
   { href: '/recommendations', label: 'Rekomendasi AI', icon: Sparkles },
+  { href: '/profile', label: 'Profil & Keamanan', icon: UserCircle },
   { href: '/users', label: 'Pengguna', icon: Users, adminOnly: true },
   { href: '/devices', label: 'Perangkat & Sensor', icon: Cpu, adminOnly: true },
   { href: '/warning-rules', label: 'Aturan EWS', icon: ShieldAlert, adminOnly: true },
