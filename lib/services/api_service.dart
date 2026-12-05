@@ -256,6 +256,20 @@ class ApiService {
     return (res['data'] as List<dynamic>?) ?? [];
   }
 
+  static Future<List<dynamic>> getTelemetryHistory({int limit = 40}) async {
+    final res = await getJson('/telemetry/history?page=1&limit=$limit');
+    return (res['data'] as List<dynamic>?) ?? [];
+  }
+
+  static Future<Map<String, dynamic>> getGateCommandById(String id) async {
+    final res = await getJson('/gate-commands/$id');
+    return (res['data'] as Map<String, dynamic>?) ?? {};
+  }
+
+  static Future<void> approveRecommendation(String recId) async {
+    await postJson('/recommendations/$recId/approve');
+  }
+
   static Future<List<dynamic>> getGates() async {
     final res = await getJson('/gates?limit=50');
     return (res['data'] as List<dynamic>?) ?? [];
