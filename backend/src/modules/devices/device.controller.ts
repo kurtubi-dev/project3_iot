@@ -90,6 +90,26 @@ export class DeviceController {
       next(error);
     }
   };
+
+  pushDeviceConfig = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError('Autentikasi diperlukan');
+      }
+      const result = await this.service.pushDeviceConfig(
+        req.params.id as string,
+        req.body,
+        req.user.id
+      );
+      ApiResponse.success(res, result, 'Konfigurasi perangkat berhasil diproses');
+    } catch (error) {
+      next(error);
+    }
+  };
 }
 
 export const deviceController = new DeviceController();

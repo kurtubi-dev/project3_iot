@@ -41,8 +41,16 @@ export const updateDeviceStatusSchema = z
     isActive: data.isActive !== undefined ? data.isActive : data.status === 'ACTIVE',
   }));
 
+export const pushDeviceConfigSchema = z.object({
+  version: z.string().trim().min(1).max(50).optional(),
+  telemetryIntervalSeconds: z.number().int().min(5).max(3600).optional(),
+  heartbeatIntervalSeconds: z.number().int().min(5).max(3600).optional(),
+  config: z.record(z.unknown()).optional(),
+});
+
 export type ListDevicesQuery = z.infer<typeof listDevicesQuerySchema>;
 export type CreateDeviceInput = z.infer<typeof createDeviceSchema>;
 export type UpdateDeviceInput = z.infer<typeof updateDeviceSchema>;
 export type UpdateDeviceStatusInput = z.infer<typeof updateDeviceStatusSchema>;
+export type PushDeviceConfigInput = z.infer<typeof pushDeviceConfigSchema>;
 

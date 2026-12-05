@@ -4,10 +4,13 @@ import {
   CreateDeviceInput,
   UpdateDeviceInput,
   UpdateDeviceStatusInput,
+  PushDeviceConfigInput,
 } from './device.schema.js';
 import { TokenUtil } from '../../core/utils/token.util.js';
-import { NotFoundError, ConflictError } from '../../core/errors/app-error.js';
+import { NotFoundError, ConflictError, BadRequestError } from '../../core/errors/app-error.js';
 import { logger } from '../../core/logger/logger.js';
+import { mqttService } from '../../integrations/mqtt/mqtt.client.js';
+import { auditLogService } from '../audit-logs/audit-log.service.js';
 import { Prisma } from '@prisma/client';
 import crypto from 'crypto';
 
@@ -127,6 +130,41 @@ export class DeviceService {
     }
 
     return this.repo.updateDeviceStatus(id, input.isActive);
+  }
+
+  async pushDeviceConfig(id: string, input: PushDeviceConfigInput, adminId: string) {
+    const device = await this.repo.findDeviceById(id);
+    if (!device) {
+      throw new NotFoundError('Perangkat tidak ditemukan', 'DEVICE_NOT_FOUND');
+    }
+    if (!device.isActive) {
+      throw new BadRequestError('Perangkat nonaktif tidak dapat menerima konfigurasi');
+    }
+
+    const payload = {
+      version: input.version ?? `cfg-${Date.now()}`,
+      telemetry_interval_seconds: input.telemetryIntervalSeconds,
+      heartbeat_interval_seconds: input.heartbeatIntervalSeconds,
+      ...(input.config ?? {}),
+      issued_at: new Date().toISOString(),
+    };
+
+    const published = await mqttService.publishConfig(device.deviceCode, payload);
+
+    await auditLogService.log({
+      userId: adminId,
+      action: 'DEVICE_CONFIG_PUSHED',
+      resourceType: 'devices',
+      resourceId: device.id,
+      newValues: { deviceCode: device.deviceCode, published, payload },
+    });
+
+    return {
+      deviceId: device.id,
+      deviceCode: device.deviceCode,
+      published,
+      payload,
+    };
   }
 }
 

@@ -11,6 +11,7 @@ import {
   createDeviceSchema,
   updateDeviceSchema,
   updateDeviceStatusSchema,
+  pushDeviceConfigSchema,
 } from './device.schema.js';
 import { UserRole } from '@prisma/client';
 
@@ -52,5 +53,11 @@ deviceRouter.post(
   '/:id/credentials/rotate',
   requireRoles(UserRole.ADMIN),
   deviceController.rotateCredential
+);
+deviceRouter.post(
+  '/:id/config',
+  requireRoles(UserRole.ADMIN),
+  validateBody(pushDeviceConfigSchema),
+  deviceController.pushDeviceConfig
 );
 
