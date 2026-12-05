@@ -570,6 +570,183 @@ class IrrigationStore extends ChangeNotifier {
         debugPrint('Sync warnings dari backend dilewati: $e');
       }
 
+      try {
+        final telemetryJson = await ApiService.getLatestTelemetry();
+        final historyTelJson = await ApiService.getTelemetryHistory(limit: 40);
+        if (telemetryJson.isNotEmpty) {
+          TelemetryNode mergeNode(TelemetryNode fallback, bool isHulu) {
+            final matched = telemetryJson.where((raw) {
+              final s = raw as Map<String, dynamic>;
+              final dev = s['device'] as Map<String, dynamic>?;
+              final text =
+                  '${dev?['deviceCode'] ?? ''} ${dev?['name'] ?? ''} ${dev?['location'] ?? ''}'
+                      .toUpperCase();
+              return isHulu ? text.contains('HULU') : text.contains('HILIR');
+            }).toList();
+            if (matched.isEmpty) return fallback;
+
+            double rain = fallback.rainfallMm;
+            double tma = fallback.waterLevelCm;
+            DateTime latestAt = fallback.updatedAt;
+            ConnectivityStatus conn = fallback.connectivity;
+
+            for (final raw in matched) {
+              final s = raw as Map<String, dynamic>;
+              final dev = s['device'] as Map<String, dynamic>?;
+              if (dev?['connectionStatus'] == 'ONLINE') {
+                conn = ConnectivityStatus.online;
+              } else if (dev?['connectionStatus'] == 'OFFLINE') {
+                conn = ConnectivityStatus.offline;
+              }
+              final reading = s['latestReading'] as Map<String, dynamic>?;
+              if (reading != null) {
+                final val = (reading['value'] as num?)?.toDouble();
+                final measured = DateTime.tryParse('${reading['measuredAt']}');
+                if (measured != null && measured.isAfter(latestAt)) {
+                  latestAt = measured;
+                }
+                if (val != null) {
+                  if (s['type'] == 'RAINFALL') rain = val;
+                  if (s['type'] == 'WATER_LEVEL') tma = val;
+                }
+              }
+            }
+
+            final trendPoints = historyTelJson.isNotEmpty
+                ? historyTelJson
+                    .take(12)
+                    .map((raw) {
+                      final h = raw as Map<String, dynamic>;
+                      final val = (h['value'] as num?)?.toDouble() ?? 0;
+                      final isRain = h['sensor']?['type'] == 'RAINFALL';
+                      return TelemetryPoint(
+                        timestamp:
+                            DateTime.tryParse('${h['measuredAt']}') ?? DateTime.now(),
+                        rainfallMm: isRain ? val : rain,
+                        waterLevelCm: isRain ? tma : val,
+                      );
+                    })
+                    .toList()
+                    .reversed
+                    .toList()
+                : fallback.trend60m;
+
+            return TelemetryNode(
+              id: fallback.id,
+              slug: fallback.slug,
+              name: fallback.name,
+              location: fallback.location,
+              connectivity: conn,
+              rainfallMm: rain,
+              waterLevelCm: tma,
+              rainfallLevel: rain >= 50
+                  ? AlertLevel.kritis
+                  : (rain >= 25 ? AlertLevel.waspada : AlertLevel.normal),
+              waterLevelStatus: tma >= 175
+                  ? AlertLevel.kritis
+                  : (tma >= 120 ? AlertLevel.waspada : AlertLevel.normal),
+              batteryPercent: fallback.batteryPercent,
+              dataQuality: fallback.dataQuality,
+              updatedAt: latestAt,
+              freshness: DataFreshness.terkini,
+              trend60m: trendPoints,
+            );
+          }
+
+          _nodes = [
+            mergeNode(huluNode, true),
+            mergeNode(hilirNode, false),
+          ];
+        }
+      } catch (e) {
+        debugPrint('Sync telemetry dari backend dilewati: $e');
+      }
+
+      try {
+        final recsJson = await ApiService.getRecommendations();
+        if (recsJson.isNotEmpty) {
+          _recommendations = recsJson.map((raw) {
+            final r = raw as Map<String, dynamic>;
+            final status = (r['status'] as String?) ?? 'PENDING';
+            final decision = status == 'APPROVED'
+                ? RecommendationDecision.applied
+                : (status == 'REJECTED'
+                    ? RecommendationDecision.rejected
+                    : (status == 'EXPIRED'
+                        ? RecommendationDecision.expired
+                        : RecommendationDecision.pending));
+            final gateMap = r['gate'] as Map<String, dynamic>?;
+            return AiRecommendation(
+              id: r['id'] as String,
+              gateId: r['gateId'] as String,
+              gateName: (gateMap?['name'] as String?) ?? 'Pintu Irigasi',
+              gateLocation: (gateMap?['location'] as String?) ?? '-',
+              currentOpening:
+                  (double.tryParse('${r['currentOpening']}') ?? 0).round(),
+              recommendedOpening:
+                  (double.tryParse('${r['recommendedOpening']}') ?? 0).round(),
+              alertLevel: AlertLevel.waspada,
+              reason: (r['reason'] as String?) ?? '',
+              huluSnapshot: NodeSnapshot(
+                nodeName: huluNode.name,
+                rainfallMm: huluNode.rainfallMm,
+                waterLevelCm: huluNode.waterLevelCm,
+                level: huluNode.overallLevel,
+                capturedAt: huluNode.updatedAt,
+              ),
+              hilirSnapshot: NodeSnapshot(
+                nodeName: hilirNode.name,
+                rainfallMm: hilirNode.rainfallMm,
+                waterLevelCm: hilirNode.waterLevelCm,
+                level: hilirNode.overallLevel,
+                capturedAt: hilirNode.updatedAt,
+              ),
+              createdAt:
+                  DateTime.tryParse('${r['createdAt']}') ?? DateTime.now(),
+              expiresAt: DateTime.tryParse('${r['expiresAt']}') ??
+                  DateTime.now().add(const Duration(minutes: 30)),
+              decision: decision,
+              decidedBy: r['reviewer']?['name'] as String?,
+              decidedAt: DateTime.tryParse('${r['reviewedAt']}'),
+            );
+          }).toList();
+        }
+      } catch (e) {
+        debugPrint('Sync recommendations dari backend dilewati: $e');
+      }
+
+      try {
+        final logsJson = await ApiService.getGateOperationLogs();
+        if (logsJson.isNotEmpty) {
+          _history = logsJson.map((raw) {
+            final l = raw as Map<String, dynamic>;
+            final finalStatus = (l['finalStatus'] as String?) ?? 'EXECUTED';
+            final actual = (double.tryParse('${l['actualOpening']}') ?? 0).round();
+            final target = (double.tryParse('${l['targetOpening']}') ?? 0).round();
+            final prev = (double.tryParse('${l['previousOpening']}') ?? 0).round();
+            return HistoryEvent(
+              id: l['id'] as String,
+              category: HistoryCategory.kendali,
+              title: 'Kendali ${(l['gate']?['name'] as String?) ?? 'Pintu'}',
+              summary: 'Bukaan $prev% → target $target% (status: $finalStatus)',
+              actorName: 'Petugas Lapang',
+              statusLabel: finalStatus == 'EXECUTED' ? 'Berhasil ($actual%)' : finalStatus,
+              alertLevel:
+                  finalStatus == 'EXECUTED' ? AlertLevel.normal : AlertLevel.kritis,
+              gateName: l['gate']?['name'] as String?,
+              initialOpening: prev,
+              targetOpening: target,
+              finalOpening: actual,
+              referenceId: (l['commandId'] as String?) ?? '-',
+              timestamp:
+                  DateTime.tryParse('${l['completedAt']}') ?? DateTime.now(),
+            );
+          }).toList();
+        }
+      } catch (e) {
+        debugPrint('Sync operation logs dari backend dilewati: $e');
+      }
+
       _isRefreshing = false;
       notifyListeners();
       return;
@@ -714,6 +891,60 @@ class IrrigationStore extends ChangeNotifier {
     );
     notifyListeners();
     onProgress?.call(GateCommandStatus.sending);
+
+    if (_isBackendConnected) {
+      try {
+        final remoteCmd = await ApiService.createAndApproveGateCommand(
+          gateId: gate.id,
+          targetOpening: targetOpening,
+          recommendationId: recommendationId,
+        );
+        final remoteId = remoteCmd['id'] as String;
+        var remoteStatus = (remoteCmd['status'] as String?) ?? 'SENT';
+        onProgress?.call(GateCommandStatus.serverAccepted);
+
+        if (remoteStatus == 'SENT' || remoteStatus == 'APPROVED') {
+          await Future.delayed(const Duration(seconds: 1));
+          final polled = await ApiService.getGateCommandById(remoteId);
+          remoteStatus = (polled['status'] as String?) ?? remoteStatus;
+        }
+
+        final mappedStatus = remoteStatus == 'EXECUTED'
+            ? GateCommandStatus.executed
+            : (remoteStatus == 'FAILED'
+                ? GateCommandStatus.failed
+                : (remoteStatus == 'TIMEOUT'
+                    ? GateCommandStatus.timeout
+                    : GateCommandStatus.serverAccepted));
+
+        final completedCmd = command.copyWith(
+          status: mappedStatus,
+          finalOpening: mappedStatus == GateCommandStatus.executed ? targetOpening : null,
+          deviceMessage: mappedStatus == GateCommandStatus.executed
+              ? 'Pintu berhasil mencapai target bukaan $targetOpening%.'
+              : 'Perintah dikirim ke server (status: $remoteStatus).',
+          completedAt: DateTime.now(),
+        );
+
+        final cmdIdx = _commands.indexWhere((c) => c.id == command.id);
+        if (cmdIdx != -1) _commands[cmdIdx] = completedCmd;
+
+        _gates[gateIdx] = _gates[gateIdx].copyWith(
+          actualOpening:
+              mappedStatus == GateCommandStatus.executed ? targetOpening : gate.actualOpening,
+          clearTarget: true,
+          clearActiveCommand: true,
+          operationalStatus: 'NORMAL',
+          updatedAt: DateTime.now(),
+        );
+
+        unawaited(refreshData());
+        notifyListeners();
+        return completedCmd;
+      } catch (e) {
+        debugPrint('Live submitGateCommand fallback ke lokal: $e');
+      }
+    }
 
     await Future.delayed(const Duration(milliseconds: 500));
     command = command.copyWith(status: GateCommandStatus.serverAccepted);
